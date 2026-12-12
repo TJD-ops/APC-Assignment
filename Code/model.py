@@ -2,48 +2,70 @@ import numpy as np
 from casadi import *
 
 def Model():
-    #defining the time step
-    delta_t = 1  #[h]
+    # Defining the time step
+    delta_t = 0.005  #[h]
 
-    ##Defining states and inputs
+    ## Defining states and inputs
 
-    #states
-    x1 = SX.sym('state1',1,1)  #[-]
-    x2 = SX.sym('state2',1,1) #[-]
-    x = vertcat(x1,x2)
+    # States
+    c_A = SX.sym('Concentration A',1,1)  # mol/L
+    c_B = SX.sym('Concentration B',1,1) # mol/L
+    T_R = SX.sym('Reactor Temperature',1,1) # °C
+    T_J = SX.sym('Jacket Temperature',1,1) # °C
+    
+    x = vertcat(c_A,c_B,T_R,T_J)
     nx = x.shape[0]
 
-    #inputs
-    u1 = SX.sym('input1',1,1)  #[A]
-    u2 = SX.sym('input2', 1, 1)  # [A]
-    u = vertcat(u1,u2)
+    # Inputs
+    F = SX.sym('Normalized Inflow Rate',1,1)  # 1/h
+    Q_C = SX.sym('Cooling Rate', 1, 1)  # kJ/h
+    u = vertcat(F, Q_C)
     nu = u.shape[0]
 
-    #Algebraic variable - if other measures than the states and inputs are to be considered in the cost function
-    z1 = SX.sym('z1',1,1)  
+    # Algebraic variables - if other measures than the states and inputs are to be considered in the cost function
+    z1 = SX.sym('z1', 1, 1)
     z = vertcat(z1)
     nz = z.shape[0]
 
-    # System parameters: Battery system
-    # e.g. linear system: x_dot = A@x + B@u; y = C@x
+    # Defining parameters for the system
+    rho   = 0.9352      # kg/L
+    A_R   = 0.215       # m^2
+    k_W   = 4032.0      # kJ/(h m^2 K)
+    V_R   = 10.01       # L
+    m_J   = 5.0         # kg
+    Cp    = 3.01        # kJ/(kg K)
+    Cp_J  = 2.0         # kJ/(kg K)
+    EA1_R = 9758.3      # K
+    EA2_R = 9758.3      # K
+    EA3_R = 8560.0      # K
+    k0_1  = 1.287e12    # 1/h
+    k0_2  = 1.287e12    # 1/h
+    k0_3  = 9.043e9     # L/(mol h)
+    dH_1  = 4.2         # kJ/mol
+    dH_2  = -11.0       # kJ/mol
+    dH_3  = -41.85      # kJ/mol
+    T_0 = 130.0     # °C
+    c_A0    = 5.1       # mol/L (nominal)
 
-    A = np.matrix('-1 0; 0 -1')
-    B = np.matrix('1 0.3; 0.2 1')
-    D = np.matrix('1; 1')
-    C = np.matrix('0 1')
+    # Reaction rates
+    k1 = k0_1 * exp(-EA1_R / (T_R + 273.15))
+    k2 = k0_2 * exp(-EA2_R / (T_R + 273.15))
+    k3 = k0_3 * exp(-EA3_R / (T_R + 273.15))
+    
+    # Differential equations
+    dc_A = F*(c_A0 - c_A) - k1*c_A - k3*c_A**2
+    dc_B = -F*c_B + k1*c_A - k2*c_B
+    dT_R = (F*(T_0 - T_R)
+            + k_W*A_R/(rho*Cp*V_R) * (T_J - T_R)
+            - (k1*c_A*dH_1 + k2*c_B*dH_2 + k3*c_A**2*dH_3) / (rho*Cp))
+    dT_J = 1/(m_J*Cp_J) * (Q_C + k_W*A_R*(T_R - T_J))
 
-    #System equation:
-    # I would recommend to use full discretization: first explicit Euler --> orthogonal collocation 
-    f_x = x + (A@x + B@u)*delta_t
+    x_dot = vertcat(dc_A, dc_B, dT_R, dT_J)
 
-    #for nonlinear systems:
-    # x1_next = f1(x,u)
-    # x2_next = f2(x,u) ...
 
-    # f_x = vertcat(x1_next, x2_next, ...)
-
-    #System = Function('System',[x,u], [x_next])
-    Model = Function('Model', [x,u,z], [f_x])
+    # System equation:
+    x_next = x + x_dot * delta_t
+    Model = Function('Model', [x,u,z], [x_next])
 
     # Defining the cost function as standard quadratic: J = x^T Q x + Δu^T R Δu
 
