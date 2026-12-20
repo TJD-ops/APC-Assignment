@@ -23,7 +23,7 @@ def plot_init(N_sim, N, System):
     # states
     lines_x = []
     lines_x_pred = []
-    states = ['x1','x2']
+    states = ['c_A','c_B','T_R','T_J']
     for k in range(System['nx']):
         line, = ax[j].plot(t, np.full(N_sim+N+1, np.nan), label = states[k])
         lines_x.append(line)
@@ -36,13 +36,13 @@ def plot_init(N_sim, N, System):
     #control inputs
     lines_u = []
     lines_u_pred = []
-    inputs = ['u1','u2']
+    inputs = ['F','Q_C']
 
     for k in range(System['nu']):
-        line, = ax[j].plot(t, np.full(N_sim+N+1, np.nan), label = inputs[k])
+        line, = ax[j].step(t, np.full(N_sim+N+1, np.nan), label = inputs[k])
         lines_u.append(line)
 
-        line_pred, = ax[j].plot(t, np.full(N_sim + N + 1, np.nan), **kwargs, color = line.get_color())
+        line_pred, = ax[j].step(t, np.full(N_sim + N + 1, np.nan), **kwargs, color = line.get_color())
         lines_u_pred.append(line_pred)
 
     j += 1
@@ -79,7 +79,7 @@ def plot_init(N_sim, N, System):
     ax[1].set_ylabel('control input')
     ax[2].set_ylabel('closed-loop cost [-]')
     
-    ax[j-1].set_xlabel('time [h]')
+    ax[j-1].set_xlabel('symulation time step')
 
     lines = {'lines_x': lines_x, 'lines_x_pred': lines_x_pred, 'lines_u': lines_u, 'lines_u_pred': lines_u_pred,
              'lines_z': lines_z, 'lines_z_pred': lines_z_pred, 'line_J': line_J, 'ax': ax, 'z_plot': z_plot}
