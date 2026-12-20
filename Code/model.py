@@ -67,59 +67,32 @@ def Model():
     x_next = x + x_dot * delta_t
     Model = Function('Model', [x,u,z], [x_next])
 
-    # Defining the cost function as standard quadratic: J = x^T Q x + Δu^T R Δu
+    # Defining the Q Matrix 
+    Q = np.diag([0,1,0,0])
 
-    # defining the Q Matrix as diagonal with the same values
-    Q = 1
-    Q = Q*np.diag(np.ones(nx))
+    # Defining the reference state
+    x_ref = np.array([[0],[0.8],[0],[0]]) 
 
-    # defining the reference state
-    x_ref = 0.5*np.ones((nx,1))
-
-    #defining the stage cost function
+    # Defining the stage cost function
     stage_cost =  (x-x_ref).T@Q@(x-x_ref)  #cost for the control effort is defined in the optimization problem (Optimization.py)
     stage_cost_fcn = Function('stage_cost_fcn',[x,u,z], [stage_cost])
 
-    #defining terminal cost -- same as the stage cost, but for the last predictied state
+    # Defining terminal cost -- same as the stage cost, but for the last predictied state
     terminal_cost = (x-x_ref).T@Q@(x-x_ref)
     terminal_cost_fcn = Function('terminal_cost_fcn',[x], [terminal_cost])
 
-    #System constrains
+    # State constrains
+    lb_x = np.array([[0], [0], [-np.inf], [-np.inf]])
+    ub_x = np.array([[np.inf], [np.inf], [140], [140]])
 
-    #state constrains
-    lb_x = 0.2*np.ones((nx,1)) #lower
-    
-
-    lb_x = [lb_x]
-    lb_x = np.concatenate(lb_x)
-
-    ub_x = 0.8*np.ones((nx,1)) #upper
-
-    ub_x = [ub_x]
-    ub_x = np.concatenate(ub_x)
-
-    #input constrains
-    lb_u = 0 * np.ones((nu,1))
-
-    lb_u = [lb_u]#lower
-    lb_u = np.concatenate(lb_u)
-
-    ub_u = np.ones((nu,1))
-    
-    ub_u = [ub_u] #upper
-    ub_u = np.concatenate(ub_u)
+    # Input constrains
+    lb_u = np.array([[5], [-8500]])
+    ub_u = np.array([[35], [0]])
 
     #algebraic variable constrains (Choose very high and low Values or calculate max and min values that should appear)
     #the algebraic values set as an equality constraint to their function in Optimization.py
-    lb_z = -1 * np.ones((nz,1))
-
-    lb_z = [lb_z]#lower
-    lb_z = np.concatenate(lb_z)
-
-    ub_z = 1 * np.ones((nz,1))
-    
-    ub_z = [ub_z] #upper
-    ub_z = np.concatenate(ub_z)
+    lb_z = -1 * np.ones((nz, 1))
+    ub_z =  1 * np.ones((nz, 1))
 
     System = {'Model': Model, 'nx': nx, 'nu': nu, 'nz': nz,
               'lb_x':lb_x, 'ub_x': ub_x, 'lb_u': lb_u, 'ub_u': ub_u, 'lb_z': lb_z, 'ub_z': ub_z,
