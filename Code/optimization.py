@@ -1,5 +1,5 @@
 from casadi import *
-from Model import *
+from model import *
 import numpy as np
 import matplotlib
 matplotlib.use('TkAgg')
@@ -37,10 +37,9 @@ def Opitmization_prob(N, System):
 
         u_diff = fabs(u_k - u_prev)
 
-        R = 10
-        R = R * np.diag(np.ones(System['nu']))
+        R = np.diag([1,1.2e-5])
 
-        J += System['stage_cost'](x_k,u_k,z_k) + u_diff.T@R@u_diff #P_pv,P_wind,P_bat_tot_ch,P_fuel, P_bat_tot_dis,P_elect, P_load
+        J += System['stage_cost'](x_k,u_k,z_k) + u_diff.T@R@u_diff 
 
         u_prev = u_k
 

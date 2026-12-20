@@ -1,7 +1,6 @@
-from Model import Model
-from Optimization import Opitmization_prob
-from Plot_MPC_mainloop import *
-from Logic_Controller import *
+from model import Model
+from optimization import Opitmization_prob
+from plot_mpc_mainloop import *
 
 import numpy as np
 import matplotlib
@@ -23,44 +22,41 @@ calculation_time = []
 #shows the open-loop prediction for each time step if = True
 show_animation = True
 #saves the collected data to a json file
-saving_data = False 
-
-#defining parameters
-
+saving_data = False
 
 #Predictionhorizon
 N = 10
+N_pred = [10]
+
 #Simulation steps
-N_sim = 24*3
+N_sim = 150  # delta_t = 0.005 h 
 
 #calling the model
 System = Model()
 
-#retrieving the optimization problem
-[solver, lbx, ubx, lbg, ubg] = Opitmization_prob(N, System)
-
 #setting the seed for the different initial states
 seed = [11]
-for w in range(1): # 
+for N in N_pred:
+    #retrieving the optimization problem
+    [solver, lbx, ubx, lbg, ubg] = Opitmization_prob(N, System) 
     for q in range(len(seed)):
         #setting up the initial conditions
 
         #states
         random.seed(seed[q])
         x_0 = np.zeros((System['nx'],1))
-
-        for i in range(System['nx']):
-            x_0[i] = random.uniform(0.2,0.8)
-        x_0.reshape(System['nx'],1)
+        x_0[0] = 5.1
+        x_0[2] = 22 # setting both initial temperatures to 22°C 
+        x_0[3] = 22 # roughly room temperature
 
         #inputs
         u_0 = np.zeros((System['nu'],1))
-        u_0[0] = 0
+        u_0[0] = 5
         u_0[1] = 0
 
 
         #setting up the initial guess
-        x0 = (lbx+ubx)/2
+        x0 = np.zeros((len(lbx.full()),1))
 
         #initializing the result arrays
         res_x = x_0
@@ -110,26 +106,34 @@ for w in range(1): #
             u_diff = fabs(u_k - u_0)
 
             #system simulation
-            x_next = System['Model'](x_0,u_k,z_k).full().reshape(System['nx'],1)
+
+            #x_next = System['Model'](x_0,u_k,z_k).full().reshape(System['nx'],1)
+            #x_0 = x_next
+    
+            # if the timeinterval in which action is taken differs from the discretization delta_t : 
+            # n_sym_steps = t_akt/delta_t  ## the ratio of the two has to be integer
+            n_sym_steps = 1
+
+            for g in range(n_sym_steps):
+                x_next = System['Model'](x_0,u_k,z_k)
+                x_0 = x_next
+            u_0 = u_k
+
             res_x = np.concatenate([res_x, x_next], axis=1)
             res_u = np.concatenate([res_u, u_k], axis=1)
             res_z = np.concatenate((res_z, z_k), axis=1)
 
             if i == 0:
                 res_u = res_u[:,1:]
-                u_diff = np.zeros((System['nu'],1))
                 res_z = res_z[:,1:]
 
-            # retrieving the cost value
-            R1 = 10
-            R1 = R1 * np.diag(np.ones(System['nu']))
+            # calculationg the closed-loop cost value
+            R1 = np.diag([1,1.2e-5])
+            # to punish the inputs with the same value for the same relative step the ration of the weighting parameters have to be 1:1.2e-5
             
             J_k = (System['stage_cost'](x_next,u_k,z_k) + u_diff.T@R1@u_diff).full().reshape(1,)
             J += J_k
             res_J = np.concatenate([res_J, J_k], axis=0)
-
-            x_0 = x_next
-            u_0 = u_k
 
             #updating the results data
             results = {'res_x':res_x, 'res_u': res_u, 'res_J': res_J}
@@ -140,17 +144,17 @@ for w in range(1): #
 
         if saving_data:
             #converting the np arrays to list in order to save them
-            data_x.append(res_x.tolist())
-            data_u.append(res_u.tolist())
-            data_z.append(res_z.tolist())
-            data_cost_fct.append(res_J.tolist())
-            calculation_time.append(calc_time)
+            data_x  = res_x.tolist()
+            data_u = res_u.tolist()
+            data_z = res_z.tolist()
+            data_cost_fct = res_J.tolist()
+            calculation_time = calc_time
 
-if saving_data:
-    data = {"calculation_time": calculation_time,"states": data_x, "inputs_u": data_u,
-        "algebr_states":data_z,"closed_loop_cost": data_cost_fct}
+    if saving_data:
+        data = {"calculation_time": calculation_time,"states": data_x, "inputs_u": data_u,
+            "algebr_states":data_z,"closed_loop_cost": data_cost_fct}
 
-    file = open(f'../Result_Data/SimRes_{N}N_.json'.format(time.time()), 'w+')
-    json.dump(data, file)
+        file = open(f'./result_data/ConvergenceStudy_{N}-N_pred.json', 'w+')
+        json.dump(data, file)
 
 input("Press any key to exit")

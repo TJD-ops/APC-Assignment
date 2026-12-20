@@ -68,7 +68,8 @@ def Model():
     Model = Function('Model', [x,u,z], [x_next])
 
     # Defining the Q Matrix 
-    Q = np.diag([0,1,0,0])
+    Q = np.diag([0,1836.73,0,0])
+        #the value is chosen, so that 10 % deviation from the set point has the same cost as a 10 % (of the whole interval) step in the inputs
 
     # Defining the reference state
     x_ref = np.array([[0],[0.8],[0],[0]]) 
